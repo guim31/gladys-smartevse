@@ -31,17 +31,19 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only (src/app.js registers every handler)
+src/app.js                        handlers: config, set value, poll, actions, scenes, widget
+src/hub.js                        the EVSE: refresh timer, states, scene triggers, commands
+src/devices.js                    the Gladys device and its states (feature keys are forever)
+src/smartevse/client.js           HTTP client of GET/POST /settings, commands read back (SmartEvseError)
+src/smartevse/model.js            /settings JSON -> snapshot -> Gladys values (charging state...)
+src/widgets.js, src/scenes.js     widget "evse", scene action "set_mode"
+src/i18n.js                       every text, en/fr/de/es; src/errors.js: ActionFailure
+src/issues.js                     repeated failures logged once
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
-.github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (same sections)
+test/helpers/fakeSmartEvse.js     a fake SmartEVSE: real HTTP server, the firmware's command rules
+test/fixtures/smartevse-settings.json  anonymized /settings bodies (charging, finished, solar...)
 ```
 
 ## Rules
@@ -78,8 +80,8 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** exists in English, French, German and Spanish: action
+  messages, manifest texts, and `docs/{en,fr,de,es}.md`, kept in sync.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -259,3 +261,44 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## SmartEVSE v3 (API REST)
+
+- **Source** : le code du micrologiciel (dingo35/SmartEVSE-3.5, `src/esp32.cpp`, `handle_URI`),
+  plus à jour que son `docs/REST_API.md`. Pas d'authentification. `GET /settings` renvoie aussi le
+  Wi-Fi, le MQTT et la **clé OCPP** : jamais journalisé ni stocké (un test le vérifie).
+- **POST avec corps vide obligatoire** depuis 3.6 (serveur Mongoose) : sans corps, la borne attend
+  jusqu'au délai. `fetch` envoie `Content-Length: 0` avec `body: ''`.
+- `mode_id` : 0 OFF, 1 NORMAL, 2 SOLAR, 3 SMART, 4 PAUSE ; `evse.mode` est le mode interne,
+  **autre numérotation** (0 normal, 1 smart, 2 solar) : ne pas s'en servir.
+- **Refus silencieux** : `setMode()` ignore Smart et Solar sans compteur réseau (la réponse du POST
+  répète quand même le mode) ; `override_current` n'est lu qu'en Normal et Smart (clé absente de
+  la réponse sinon), entre `current_min`×10 et `current_max`×10 ou 0, jamais sur un nœud
+  (`loadbl` ≥ 2) ; Solar remet l'override à 0. D'où la relecture par `GET` après chaque commande.
+- Unités : courants en **dixièmes d'ampère** (`charge_current`, `override_current`,
+  `ev_meter.currents`) ; énergies en Wh (`total_wh`, `charged_wh`) depuis 3.6, en kWh avant
+  (`total_kwh`, `charged_kwh`) ; `total_wh` absent tant que le compteur n'a pas répondu depuis le
+  démarrage. Sans compteur de borne (`ev_meter.description` = `Disabled`), la puissance et les
+  énergies valent 0 : ces fonctionnalités ne sont pas publiées.
+- `serialnr` absent des vieux micrologiciels : repli sur le préfixe MQTT par défaut
+  `SmartEVSE/<n° de série>` ; sinon pas d'appareil (`no_serial`).
+- « No Power Available » (bit LESS_6A) n'est pas une erreur : le micrologiciel l'ajoute à
+  `evse.state` (« Charging Stopped - No Power Available ») avec `error_id` 0.
+- `charged_wh` n'est **pas** remis à 0 au branchement : le micrologiciel arme `ResetKwh` en état A
+  et ne repart de 0 qu'au premier passage B→C (main.cpp). Avant, il garde l'énergie de la session
+  précédente : l'état « en pause par la voiture » et l'énergie du déclencheur « voiture
+  débranchée » reposent sur « la voiture a chargé depuis le branchement » (suivi par le hub).
+- Avec le bit « No Power Available », le micrologiciel met `error_id` à 0 et colle le nom de sa
+  **plus haute erreur** à `evse.state` (« Charging Stopped - RCM Tripped ») : le modèle relit ce
+  suffixe. L'erreur 7 est CIRCUIT_NOCOMM (compteur du circuit), malgré le libellé web « Test IO ».
+- En B1/C1 (états 9/10), le micrologiciel débranche le pilote 5 s : `car_connected` peut y lire
+  faux à tort. Un `false` dans ces états ne dit rien du câble (on garde la valeur précédente).
+- `onSetValue` doit répondre en 5 s : POST et relecture y ont 2 s chacun ; widgets et actions de
+  scène (20 s) gardent 5 s. Une relecture plus ancienne que le dernier état accepté est ignorée
+  (`sequence` du client).
+- « Charge terminée » = C → B (courant toujours proposé, mode actif, pas d'erreur ni de manque de
+  puissance), une fois par branchement. Un arrêt par la borne passe par C1/B1 (états 10/9).
+- Widget : le cœur garde **4 boutons** au plus (le validateur du SDK le dit) : un bouton par autre
+  mode (3 au plus) et le bouton du courant en Normal et Smart seulement.
+- Le test réel s'est fait contre le faux SmartEVSE de `test/helpers/` (serveur HTTP, conteneur
+  `gladys-test-smartevse`) : aucune borne réelle n'a été lue.

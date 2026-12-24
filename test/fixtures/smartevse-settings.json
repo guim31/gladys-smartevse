@@ -1,0 +1,298 @@
+{
+  "_source": "GET /settings of the SmartEVSE v3 firmware (dingo35/SmartEVSE-3.5 v3.11, src/esp32.cpp handle_URI) and the example of its docs/REST_API.md. Anonymized: serial, SSID, BSSID, MAC, IP addresses, MQTT and OCPP credentials are invented.",
+  "base": {
+    "version": "v3.11.4",
+    "serialnr": 10017,
+    "mode": "SMART",
+    "mode_id": 3,
+    "car_connected": false,
+    "wifi": {
+      "status": "WL_CONNECTED",
+      "ssid": "example-ssid",
+      "rssi": -61,
+      "bssid": "02:00:00:00:00:01"
+    },
+    "eth": { "present": false, "connected": false, "has_ip": false },
+    "evse": {
+      "temp": 27,
+      "temp_max": 65,
+      "connected": false,
+      "access": 1,
+      "mode": 1,
+      "loadbl": 0,
+      "pwm": 1024,
+      "custombutton": false,
+      "solar_stop_timer": 0,
+      "state": "Ready to Charge",
+      "state_id": 0,
+      "error": "None",
+      "error_id": 0,
+      "rfidreader": "Disabled",
+      "nrofphases": 3,
+      "rfid": "Not Installed"
+    },
+    "settings": {
+      "charge_current": 0,
+      "override_current": 0,
+      "current_min": 6,
+      "current_max": 16,
+      "current_main": 25,
+      "current_max_circuit": 16,
+      "current_max_sum_mains": 600,
+      "max_sum_mains_time": 0,
+      "solar_max_import": 0,
+      "solar_start_current": 4,
+      "solar_stop_time": 10,
+      "enable_C2": "Always On",
+      "mains_meter": "Eastron3P",
+      "starttime": 0,
+      "stoptime": 0,
+      "repeat": 0,
+      "lcdlock": 0,
+      "lock": 0,
+      "cablelock": 0,
+      "ledmode": 0,
+      "capacity_mode": 0,
+      "intervals": []
+    },
+    "mqtt": {
+      "enabled": true,
+      "host": "192.0.2.5",
+      "port": 1883,
+      "topic_prefix": "SmartEVSE/10017",
+      "username": "example-user",
+      "password_set": true,
+      "tls": false,
+      "status": "Connected",
+      "last_error": "None",
+      "last_connect_attempt": 1766563200,
+      "smartevse_server": false
+    },
+    "ocpp": {
+      "mode": "Disabled",
+      "backend_url": "",
+      "cb_id": "",
+      "auth_key": "example-secret-key",
+      "auto_auth": "Disabled",
+      "auto_auth_idtag": "",
+      "status": "Disconnected"
+    },
+    "home_battery": { "current": 0, "last_update": 0 },
+    "ev_meter": {
+      "description": "Eastron3P",
+      "address": 11,
+      "import_active_power": 0,
+      "total_wh": 1234567,
+      "charged_wh": 0,
+      "currents": { "TOTAL": 0, "L1": 0, "L2": 0, "L3": 0 },
+      "import_active_energy": 1234567
+    },
+    "mains_meter": { "import_active_energy": 8614800, "export_active_energy": 5289300 },
+    "phase_currents": {
+      "TOTAL": 75,
+      "L1": 57,
+      "L2": 6,
+      "L3": 12,
+      "last_data_update": 1766563200,
+      "original_data": { "TOTAL": 75, "L1": 57, "L2": 6, "L3": 12 }
+    },
+    "backlight": { "timer": 0, "status": "OFF" },
+    "color": {
+      "off": { "R": 0, "G": 0, "B": 0 },
+      "normal": { "R": 0, "G": 255, "B": 0 },
+      "smart": { "R": 0, "G": 255, "B": 0 },
+      "solar": { "R": 255, "G": 170, "B": 0 },
+      "custom": { "R": 0, "G": 0, "B": 255 }
+    }
+  },
+  "scenarios": {
+    "idle": {},
+    "plugged": {
+      "car_connected": true,
+      "evse": { "connected": true, "state": "Connected to EV", "state_id": 1 },
+      "settings": { "charge_current": 160 },
+      "ev_meter": { "charged_wh": 12500 }
+    },
+    "charging": {
+      "car_connected": true,
+      "evse": { "connected": true, "state": "Charging", "state_id": 2, "pwm": 266 },
+      "settings": { "charge_current": 160 },
+      "ev_meter": {
+        "import_active_power": 7350,
+        "total_wh": 1237817,
+        "charged_wh": 3250,
+        "currents": { "TOTAL": 319, "L1": 107, "L2": 106, "L3": 106 },
+        "import_active_energy": 1237817
+      }
+    },
+    "finished": {
+      "car_connected": true,
+      "evse": { "connected": true, "state": "Connected to EV", "state_id": 1 },
+      "settings": { "charge_current": 160 },
+      "ev_meter": {
+        "import_active_power": 0,
+        "total_wh": 1247067,
+        "charged_wh": 12500,
+        "import_active_energy": 1247067
+      }
+    },
+    "solar_waiting": {
+      "mode": "SOLAR",
+      "mode_id": 2,
+      "car_connected": true,
+      "evse": {
+        "connected": true,
+        "mode": 2,
+        "state": "Charging Stopped - No Power Available",
+        "state_id": 9,
+        "solar_stop_timer": 0
+      },
+      "settings": { "charge_current": 0 }
+    },
+    "rcm_no_power": {
+      "mode": "SOLAR",
+      "mode_id": 2,
+      "car_connected": true,
+      "evse": {
+        "connected": true,
+        "mode": 2,
+        "state": "Charging Stopped - RCM Tripped",
+        "state_id": 9,
+        "error": "None",
+        "error_id": 0
+      },
+      "settings": { "charge_current": 0 }
+    },
+    "pilot_floating": {
+      "mode": "SMART",
+      "mode_id": 3,
+      "car_connected": false,
+      "evse": { "connected": false, "state": "Charging Stopped", "state_id": 9 },
+      "settings": { "charge_current": 0 }
+    },
+    "override": {
+      "mode": "NORMAL",
+      "mode_id": 1,
+      "car_connected": true,
+      "evse": { "connected": true, "mode": 0, "state": "Charging", "state_id": 2 },
+      "settings": { "charge_current": 100, "override_current": 100 },
+      "ev_meter": {
+        "import_active_power": 6900,
+        "total_wh": 1240000,
+        "charged_wh": 1500,
+        "currents": { "TOTAL": 300, "L1": 100, "L2": 100, "L3": 100 },
+        "import_active_energy": 1240000
+      }
+    },
+    "off": {
+      "mode": "OFF",
+      "mode_id": 0,
+      "evse": { "access": 0 }
+    },
+    "error": {
+      "evse": {
+        "temp": 71,
+        "state": "Ready to Charge",
+        "state_id": 0,
+        "error": "Temperature High",
+        "error_id": 3
+      }
+    },
+    "no_meter": {
+      "mode": "NORMAL",
+      "mode_id": 1,
+      "car_connected": true,
+      "evse": { "connected": true, "mode": 0, "state": "Charging", "state_id": 2 },
+      "settings": { "charge_current": 160, "mains_meter": "Disabled", "current_max": 32 },
+      "ev_meter": {
+        "description": "Disabled",
+        "address": 0,
+        "total_wh": null,
+        "import_active_energy": null,
+        "currents": { "TOTAL": 0, "L1": 0, "L2": 0, "L3": 0 }
+      },
+      "mains_meter": null
+    }
+  },
+  "old_firmware": {
+    "version": "21:02:46 @Jan  3 2024",
+    "mode": "OFF",
+    "mode_id": 0,
+    "car_connected": false,
+    "wifi": {
+      "status": "WL_CONNECTED",
+      "ssid": "example-ssid",
+      "rssi": -82,
+      "bssid": "02:00:00:00:00:02"
+    },
+    "evse": {
+      "temp": 16,
+      "temp_max": 60,
+      "connected": false,
+      "access": false,
+      "mode": 1,
+      "loadbl": 0,
+      "pwm": 1024,
+      "solar_stop_timer": 0,
+      "state": "Ready to Charge",
+      "state_id": 0,
+      "error": "None",
+      "error_id": 0,
+      "rfid": "Not Installed"
+    },
+    "settings": {
+      "charge_current": 0,
+      "override_current": 0,
+      "current_min": 6,
+      "current_max": 16,
+      "current_main": 25,
+      "current_max_circuit": 16,
+      "current_max_sum_mains": 600,
+      "solar_max_import": 9,
+      "solar_start_current": 29,
+      "solar_stop_time": 10,
+      "enable_C2": "Always On",
+      "mains_meter": "InvEastrn",
+      "starttime": 0,
+      "stoptime": 0,
+      "repeat": 0
+    },
+    "mqtt": {
+      "enabled": true,
+      "host": "192.0.2.28",
+      "port": 1883,
+      "topic_prefix": "SmartEVSE/10042",
+      "username": "example-user",
+      "password_set": true,
+      "tls": false,
+      "status": "Connected",
+      "last_error": "None",
+      "last_connect_attempt": 1704535599,
+      "smartevse_server": false
+    },
+    "home_battery": { "current": 0, "last_update": 0 },
+    "ev_meter": {
+      "description": "Eastron3P",
+      "address": 11,
+      "import_active_power": 0,
+      "total_kwh": 5670.1,
+      "charged_kwh": 0,
+      "currents": { "TOTAL": 1, "L1": 0, "L2": 0, "L3": 1 },
+      "import_active_energy": 5670.1,
+      "export_active_energy": 0
+    },
+    "mains_meter": { "import_active_energy": 8614.8, "export_active_energy": 5289.3 },
+    "phase_currents": {
+      "TOTAL": 75,
+      "L1": 57,
+      "L2": 6,
+      "L3": 12,
+      "last_data_update": 1704535684,
+      "charging_L1": false,
+      "charging_L2": false,
+      "charging_L3": false,
+      "original_data": { "TOTAL": 75, "L1": 57, "L2": 6, "L3": 12 }
+    },
+    "backlight": { "timer": 0, "status": "OFF" }
+  }
+}

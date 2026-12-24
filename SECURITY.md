@@ -30,6 +30,16 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing in `/data` and handles no secret: the
+SmartEVSE REST API has no authentication. It only talks, over plain HTTP on
+the local network, to the address entered in its configuration (the
+SmartEVSE's `/settings`), and to Gladys. The `/settings` answer contains the
+charger's Wi-Fi, MQTT and OCPP settings (OCPP key included): the integration
+never logs nor stores that answer, and keeps only the values it shows.
+
+Anyone who can reach the SmartEVSE on the network can change its settings
+without a password: keep it on a trusted network.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the SmartEVSE firmware (report to its own project).

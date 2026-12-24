@@ -1,177 +1,453 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "SmartEVSE",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Open source SmartEVSE v3 charger, local REST API: mode, state, current, power and energy.",
+    "fr": "Borne libre SmartEVSE v3 en API REST locale : mode, état, courant, puissance et énergie.",
+    "de": "Open-Source-Wallbox SmartEVSE v3, lokale REST-API: Modus, Zustand, Strom, Leistung, Energie.",
+    "es": "Cargador libre SmartEVSE v3 por API REST local: modo, estado, corriente, potencia y energía."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-smartevse:1.0.0",
+  "gladys_version": ">=5.2.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-smartevse/main/cover.png",
+  "categories": ["energy"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Before you start",
+        "fr": "Avant de commencer",
+        "de": "Bevor du anfängst",
+        "es": "Antes de empezar"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "For a SmartEVSE v3 on firmware 3.x, on the same network as Gladys. Give the SmartEVSE a fixed IP address in your router, then enter it below: its web page answers at that address, with no password. Smart and Solar modes need a mains meter set up on the SmartEVSE.",
+        "fr": "Pour une SmartEVSE v3 en micrologiciel 3.x, sur le même réseau que Gladys. Donnez une adresse IP fixe à la SmartEVSE dans votre box, puis saisissez-la ci-dessous : sa page web y répond, sans mot de passe. Les modes Intelligent et Solaire demandent un compteur réseau réglé sur la SmartEVSE.",
+        "de": "Für eine SmartEVSE v3 mit Firmware 3.x im selben Netzwerk wie Gladys. Gib der SmartEVSE in deinem Router eine feste IP-Adresse und trage sie unten ein: Die Webseite der SmartEVSE antwortet dort, ohne Passwort. Die Modi Smart und Solar brauchen einen auf der SmartEVSE eingerichteten Netzzähler.",
+        "es": "Para un SmartEVSE v3 con firmware 3.x, en la misma red que Gladys. Asigne una dirección IP fija al SmartEVSE en su router e introdúzcala abajo: su página web responde en esa dirección, sin contraseña. Los modos Inteligente y Solar necesitan un contador de red configurado en el SmartEVSE."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-smartevse#readme",
+          "label": {
+            "en": "Documentation",
+            "fr": "Documentation",
+            "de": "Dokumentation",
+            "es": "Documentación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "SmartEVSE IP address",
+        "fr": "Adresse IP de la SmartEVSE",
+        "de": "IP-Adresse der SmartEVSE",
+        "es": "Dirección IP del SmartEVSE"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "placeholder": {
+        "en": "e.g. 192.0.2.30",
+        "fr": "ex. 192.0.2.30",
+        "de": "z. B. 192.0.2.30",
+        "es": "p. ej. 192.0.2.30"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
       "required": false,
-      "default": "celsius",
+      "default": ""
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often the SmartEVSE is read.",
+        "fr": "Fréquence de lecture de la SmartEVSE.",
+        "de": "Wie oft die SmartEVSE gelesen wird.",
+        "es": "Frecuencia de lectura del SmartEVSE."
+      },
+      "required": false,
+      "default": "10",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "10",
+          "label": {
+            "en": "10 seconds",
+            "fr": "10 secondes",
+            "de": "10 Sekunden",
+            "es": "10 segundos"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "en": "15 seconds",
+            "fr": "15 secondes",
+            "de": "15 Sekunden",
+            "es": "15 segundos"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "60 seconds",
+            "fr": "60 secondes",
+            "de": "60 Sekunden",
+            "es": "60 segundos"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms de fonctionnalités",
+        "de": "Sprache der Funktionsnamen",
+        "es": "Idioma de los nombres de las funciones"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Names given to the features of a new device, and language of the state and error texts.",
+        "fr": "Noms donnés aux fonctionnalités d’un nouvel appareil, et langue des textes d’état et d’erreur.",
+        "de": "Namen der Funktionen eines neuen Geräts und Sprache der Zustands- und Fehlertexte.",
+        "es": "Nombres de las funciones de un dispositivo nuevo e idioma de los textos de estado y de error."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 20
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "vehicle_plugged",
+      "label": {
+        "en": "SmartEVSE: car plugged in",
+        "fr": "SmartEVSE : voiture branchée",
+        "de": "SmartEVSE: Auto angesteckt",
+        "es": "SmartEVSE: coche enchufado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A car was just plugged into the charger.",
+        "fr": "Une voiture vient d’être branchée sur la borne.",
+        "de": "Ein Auto wurde gerade an der Wallbox angesteckt.",
+        "es": "Se acaba de enchufar un coche al cargador."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Charger",
+            "fr": "Borne",
+            "de": "Wallbox",
+            "es": "Cargador"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "charger",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Charger name",
+            "fr": "Nom de la borne",
+            "de": "Name der Wallbox",
+            "es": "Nombre del cargador"
+          }
+        }
+      ]
+    },
+    {
+      "key": "vehicle_unplugged",
+      "label": {
+        "en": "SmartEVSE: car unplugged",
+        "fr": "SmartEVSE : voiture débranchée",
+        "de": "SmartEVSE: Auto abgesteckt",
+        "es": "SmartEVSE: coche desenchufado"
+      },
+      "description": {
+        "en": "The car was just unplugged. Energy of the session given with an EV meter.",
+        "fr": "La voiture vient d’être débranchée. Énergie de la session donnée avec un compteur.",
+        "de": "Das Auto wurde gerade abgesteckt. Energie der Sitzung mit einem EV-Zähler.",
+        "es": "Se acaba de desenchufar el coche. Energía de la sesión con un contador."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Charger",
+            "fr": "Borne",
+            "de": "Wallbox",
+            "es": "Cargador"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "energy_kwh",
+          "type": "number",
+          "label": {
+            "en": "Session energy (kWh)",
+            "fr": "Énergie de la session (kWh)",
+            "de": "Energie der Sitzung (kWh)",
+            "es": "Energía de la sesión (kWh)"
+          }
+        },
+        {
+          "key": "charger",
+          "type": "string",
+          "label": {
+            "en": "Charger name",
+            "fr": "Nom de la borne",
+            "de": "Name der Wallbox",
+            "es": "Nombre del cargador"
+          }
+        }
+      ]
+    },
+    {
+      "key": "charge_finished",
+      "label": {
+        "en": "SmartEVSE: charge finished",
+        "fr": "SmartEVSE : charge terminée",
+        "de": "SmartEVSE: Laden beendet",
+        "es": "SmartEVSE: carga terminada"
+      },
+      "description": {
+        "en": "The car stopped drawing current by itself (full or its own limit), once per plug-in.",
+        "fr": "La voiture a cessé de consommer d’elle-même (pleine ou sa limite), une fois par branchement.",
+        "de": "Das Auto hat von selbst aufgehört, Strom zu ziehen (voll oder sein Limit), einmal pro Anstecken.",
+        "es": "El coche dejó de consumir por sí mismo (lleno o su límite), una vez por conexión."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Charger",
+            "fr": "Borne",
+            "de": "Wallbox",
+            "es": "Cargador"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "energy_kwh",
+          "type": "number",
+          "label": {
+            "en": "Session energy (kWh)",
+            "fr": "Énergie de la session (kWh)",
+            "de": "Energie der Sitzung (kWh)",
+            "es": "Energía de la sesión (kWh)"
+          }
+        },
+        {
+          "key": "charger",
+          "type": "string",
+          "label": {
+            "en": "Charger name",
+            "fr": "Nom de la borne",
+            "de": "Name der Wallbox",
+            "es": "Nombre del cargador"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "set_mode",
+      "label": {
+        "en": "Set the SmartEVSE mode",
+        "fr": "Régler le mode de la SmartEVSE",
+        "de": "SmartEVSE-Modus einstellen",
+        "es": "Ajustar el modo del SmartEVSE"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Off, Normal, Solar, Smart or Pause. Solar and Smart need a mains meter.",
+        "fr": "Arrêt, Normal, Solaire, Intelligent ou Pause. Solaire et Intelligent demandent un compteur réseau.",
+        "de": "Aus, Normal, Solar, Smart oder Pause. Solar und Smart brauchen einen Netzzähler.",
+        "es": "Apagado, Normal, Solar, Inteligente o Pausa. Solar e Inteligente necesitan un contador de red."
+      },
+      "timeout_seconds": 20,
       "fields": [
         {
-          "key": "device",
+          "key": "mode",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
-      "outputs": [
-        {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Mode",
+            "fr": "Mode",
+            "de": "Modus",
+            "es": "Modo"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Arrêt",
+                "de": "Aus",
+                "es": "Apagado"
+              }
+            },
+            {
+              "value": "normal",
+              "label": {
+                "en": "Normal",
+                "fr": "Normal",
+                "de": "Normal",
+                "es": "Normal"
+              }
+            },
+            {
+              "value": "solar",
+              "label": {
+                "en": "Solar",
+                "fr": "Solaire",
+                "de": "Solar",
+                "es": "Solar"
+              }
+            },
+            {
+              "value": "smart",
+              "label": {
+                "en": "Smart",
+                "fr": "Intelligent",
+                "de": "Smart",
+                "es": "Inteligente"
+              }
+            },
+            {
+              "value": "pause",
+              "label": {
+                "en": "Pause",
+                "fr": "Pause",
+                "de": "Pause",
+                "es": "Pausa"
+              }
+            }
+          ]
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "evse",
+      "label": {
+        "en": "SmartEVSE",
+        "fr": "SmartEVSE",
+        "de": "SmartEVSE",
+        "es": "SmartEVSE"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "State, power and session energy, with mode buttons and the forced current.",
+        "fr": "État, puissance et énergie de la session, avec boutons de mode et courant forcé.",
+        "de": "Zustand, Leistung und Energie, mit Modustasten und festem Ladestrom.",
+        "es": "Estado, potencia y energía de la sesión, con botones de modo y corriente forzada."
+      },
+      "icon": "zap",
+      "action_timeout_seconds": 20,
+      "settings": [
+        {
+          "key": "show_modes",
+          "type": "boolean",
+          "label": {
+            "en": "Show the mode buttons",
+            "fr": "Afficher les boutons de mode",
+            "de": "Modustasten anzeigen",
+            "es": "Mostrar los botones de modo"
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_current",
+          "type": "boolean",
+          "label": {
+            "en": "Show the current button",
+            "fr": "Afficher le bouton du courant",
+            "de": "Stromtaste anzeigen",
+            "es": "Mostrar el botón de corriente"
+          },
+          "required": false,
+          "default": true
+        }
+      ]
     }
   ]
 }
