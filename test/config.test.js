@@ -1,33 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeConfig, DEFAULT_CONFIG } from '../src/config.js';
+import { DEFAULT_CONFIG, isConfigured, normalizeConfig, pollIntervalMs } from '../src/config.js';
 
-test('normalizeConfig returns the defaults when called with no argument', () => {
-  assert.deepEqual(normalizeConfig(), DEFAULT_CONFIG);
+test('defaults: nothing configured, 10 s, French names', () => {
+  const config = normalizeConfig({});
+  assert.equal(isConfigured(config), false);
+  assert.equal(pollIntervalMs(config), 10000);
+  assert.equal(config.language, 'fr');
+  assert.deepEqual(normalizeConfig(null).poll_interval, DEFAULT_CONFIG.poll_interval);
 });
 
-test('normalizeConfig keeps user values over the defaults', () => {
-  const config = normalizeConfig({ latitude: 45.5, longitude: -73.6, unit: 'fahrenheit' });
-  assert.equal(config.latitude, 45.5);
-  assert.equal(config.longitude, -73.6);
-  assert.equal(config.unit, 'fahrenheit');
+test('a pasted URL is forgiven: scheme, path and port', () => {
+  assert.deepEqual(
+    (({ host, port }) => ({ host, port }))(
+      normalizeConfig({ host: ' http://192.0.2.30/settings ' }),
+    ),
+    { host: '192.0.2.30', port: 80 },
+  );
+  const withPort = normalizeConfig({ host: 'SmartEVSE-10017.local:8080' });
+  assert.equal(withPort.host, 'smartevse-10017.local');
+  assert.equal(withPort.port, 8080);
 });
 
-test('normalizeConfig coerces numeric strings coming from a form', () => {
-  const config = normalizeConfig({ latitude: '48.8', longitude: '2.3', poll_frequency: '600' });
-  assert.equal(config.latitude, 48.8);
-  assert.equal(config.longitude, 2.3);
-  assert.equal(config.poll_frequency, 600);
-  assert.equal(typeof config.poll_frequency, 'number');
+test('an invalid address is reported, credentials hidden', () => {
+  assert.equal(normalizeConfig({ host: 'evse box' }).invalidHost, 'evse box');
+  assert.equal(normalizeConfig({ host: 'user:pass@evse' }).invalidHost, '***');
+  assert.equal(normalizeConfig({ host: 'user:pass@evse' }).host, '');
 });
 
-test('normalizeConfig falls back to the default for a missing numeric field', () => {
-  const config = normalizeConfig({ unit: 'celsius' });
-  assert.equal(config.poll_frequency, DEFAULT_CONFIG.poll_frequency);
-});
-
-test('GLADYS_PREFER_LOCAL defaults to true and only an explicit false disables it', () => {
-  assert.equal(normalizeConfig().GLADYS_PREFER_LOCAL, true);
-  assert.equal(normalizeConfig({ GLADYS_PREFER_LOCAL: true }).GLADYS_PREFER_LOCAL, true);
-  assert.equal(normalizeConfig({ GLADYS_PREFER_LOCAL: false }).GLADYS_PREFER_LOCAL, false);
+test('unknown interval or language fall back to the defaults', () => {
+  const config = normalizeConfig({ poll_interval: '5', language: 'it' });
+  assert.equal(config.poll_interval, '10');
+  assert.equal(config.language, 'fr');
+  assert.equal(normalizeConfig({ poll_interval: '60' }).poll_interval, '60');
 });
