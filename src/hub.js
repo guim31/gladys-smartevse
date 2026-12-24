@@ -269,9 +269,12 @@ export class EvseHub {
       return;
     }
     this.failure = null;
-    // A reading that says nothing of the cable keeps the last one.
+    // A reading that says nothing of the cable (B1, C1: car states) keeps the
+    // last one, and counts as plugged on the first read.
     const snapshot =
-      read.plugged === null && sameEvse ? { ...read, plugged: previous.snapshot.plugged } : read;
+      read.plugged === null
+        ? { ...read, plugged: sameEvse ? previous.snapshot.plugged : true }
+        : read;
     const evse = {
       serial: snapshot.serial,
       firmware: snapshot.firmware,
@@ -352,6 +355,8 @@ export class EvseHub {
    */
   detectEvents(previous, now) {
     const chargedBefore = this.session.charged;
+    // A session already running at startup: its energy is unknown.
+    const unknownBefore = Boolean(this.session.unknown);
     if (now.plugged === false) {
       this.session = { charged: false, finished: false };
     }
@@ -363,6 +368,9 @@ export class EvseHub {
       this.session.charged = true;
     }
     if (!before) {
+      if (now.plugged === true && !this.session.charged) {
+        this.session.unknown = true;
+      }
       return [];
     }
 
@@ -393,7 +401,9 @@ export class EvseHub {
         {
           energy_kwh: chargedBefore
             ? kwh(before.sessionWh ?? now.sessionWh)
-            : kwh(before.sessionWh === null ? null : 0),
+            : unknownBefore || before.sessionWh === null
+              ? undefined
+              : 0,
         },
       ]);
     }

@@ -120,6 +120,22 @@ test('plugged and unplugged without charging: no energy from the previous sessio
   );
 });
 
+test('a session found at startup: unplugged without a guessed energy', async (t) => {
+  const world = await createWorld({ scenario: 'plugged' });
+  t.after(() => world.stop());
+  await world.moveTo('idle');
+  assert.deepEqual(
+    world.fake.sceneEvents.map((e) => [e.key, 'energy_kwh' in e.data]),
+    [['vehicle_unplugged', false]],
+  );
+});
+
+test('a floating pilot at startup counts as plugged', async (t) => {
+  const world = await createWorld({ scenario: 'pilot_floating' });
+  t.after(() => world.stop());
+  assert.equal(lastState(world, FEATURE.PLUGGED), 1);
+});
+
 test('a floating pilot during B1 is no unplug', async (t) => {
   const world = await createWorld({ scenario: 'charging' });
   t.after(() => world.stop());
