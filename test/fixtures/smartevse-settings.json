@@ -110,7 +110,8 @@
     "plugged": {
       "car_connected": true,
       "evse": { "connected": true, "state": "Connected to EV", "state_id": 1 },
-      "settings": { "charge_current": 160 }
+      "settings": { "charge_current": 160 },
+      "ev_meter": { "charged_wh": 12500 }
     },
     "charging": {
       "car_connected": true,
@@ -146,6 +147,27 @@
         "state_id": 9,
         "solar_stop_timer": 0
       },
+      "settings": { "charge_current": 0 }
+    },
+    "rcm_no_power": {
+      "mode": "SOLAR",
+      "mode_id": 2,
+      "car_connected": true,
+      "evse": {
+        "connected": true,
+        "mode": 2,
+        "state": "Charging Stopped - RCM Tripped",
+        "state_id": 9,
+        "error": "None",
+        "error_id": 0
+      },
+      "settings": { "charge_current": 0 }
+    },
+    "pilot_floating": {
+      "mode": "SMART",
+      "mode_id": 3,
+      "car_connected": false,
+      "evse": { "connected": false, "state": "Charging Stopped", "state_id": 9 },
       "settings": { "charge_current": 0 }
     },
     "override": {

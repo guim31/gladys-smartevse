@@ -38,6 +38,10 @@ export const HEARTBEAT_MS = 6 * 60 * 60 * 1000;
 
 const BACKGROUND = { background: true };
 
+// A device command (onSetValue) must ack within the core's 5 s: its POST and
+// its read-back get 2 s each.
+const DEVICE_COMMAND_TIMEOUT_MS = 2000;
+
 /** Scene trigger keys (manifest `scene_triggers`): forever once published. */
 export const SCENE_TRIGGER = {
   VEHICLE_PLUGGED: 'vehicle_plugged',
@@ -256,11 +260,18 @@ export class EvseHub {
   }
 
   /** A snapshot read from the EVSE (refresh or command read-back). */
-  async accept(snapshot) {
+  async accept(read) {
     const where = this.client?.label ?? this.config.host;
-    this.failure = null;
     const previous = this.evse;
-    const sameEvse = previous?.serial === snapshot.serial;
+    const sameEvse = previous?.serial === read.serial;
+    if (sameEvse && (read.sequence ?? 0) < (previous.snapshot.sequence ?? 0)) {
+      logger.debug('Older read skipped');
+      return;
+    }
+    this.failure = null;
+    // A reading that says nothing of the cable keeps the last one.
+    const snapshot =
+      read.plugged === null && sameEvse ? { ...read, plugged: previous.snapshot.plugged } : read;
     const evse = {
       serial: snapshot.serial,
       firmware: snapshot.firmware,
@@ -340,6 +351,7 @@ export class EvseHub {
    * @returns {[string, object][]} the events to publish
    */
   detectEvents(previous, now) {
+    const chargedBefore = this.session.charged;
     if (now.plugged === false) {
       this.session = { charged: false, finished: false };
     }
@@ -374,10 +386,15 @@ export class EvseHub {
       events.push([SCENE_TRIGGER.CHARGE_FINISHED, { energy_kwh: kwh(now.sessionWh) }]);
     }
     if (before.plugged === true && now.plugged === false) {
-      // The firmware keeps the session energy until the next plug-in.
+      // charged_wh keeps the last session until the car draws current again:
+      // it is this session's energy only if the car charged since plugged in.
       events.push([
         SCENE_TRIGGER.VEHICLE_UNPLUGGED,
-        { energy_kwh: kwh(before.sessionWh ?? now.sessionWh) },
+        {
+          energy_kwh: chargedBefore
+            ? kwh(before.sessionWh ?? now.sessionWh)
+            : kwh(before.sessionWh === null ? null : 0),
+        },
       ]);
     }
     return events;
@@ -539,7 +556,8 @@ export class EvseHub {
     if (!MODES.includes(mode)) {
       throw new ActionFailure(MESSAGES.unknownMode);
     }
-    await this.write((client) => client.setMode(mode), `mode set to ${mode}`, options);
+    const timeout = options?.background ? DEVICE_COMMAND_TIMEOUT_MS : undefined;
+    await this.write((client) => client.setMode(mode, timeout), `mode set to ${mode}`, options);
     return MESSAGES.modeSet(mode);
   }
 
@@ -564,7 +582,11 @@ export class EvseHub {
       throw new ActionFailure(this.failureMessage(new SmartEvseError('node', 'node')));
     }
     await this.write(
-      (client) => client.setOverrideCurrent(amps),
+      (client) =>
+        client.setOverrideCurrent(
+          amps,
+          options?.background ? DEVICE_COMMAND_TIMEOUT_MS : undefined,
+        ),
       amps === 0 ? 'override current cleared' : `override current set to ${amps} A`,
       options,
     );

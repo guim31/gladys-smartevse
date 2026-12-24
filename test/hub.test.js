@@ -106,6 +106,37 @@ test('scene triggers: plugged, finished once, unplugged — never on the first r
   assert.equal(lastState(world, FEATURE.CHARGING_STATE), CHARGING_STATE.EV_CONNECTED);
 });
 
+test('plugged and unplugged without charging: no energy from the previous session', async (t) => {
+  const world = await createWorld({ scenario: 'idle' });
+  t.after(() => world.stop());
+  await world.moveTo('plugged');
+  await world.moveTo('idle');
+  assert.deepEqual(
+    world.fake.sceneEvents.map((e) => [e.key, e.data.energy_kwh]),
+    [
+      ['vehicle_plugged', undefined],
+      ['vehicle_unplugged', 0],
+    ],
+  );
+});
+
+test('a floating pilot during B1 is no unplug', async (t) => {
+  const world = await createWorld({ scenario: 'charging' });
+  t.after(() => world.stop());
+  await world.moveTo('pilot_floating');
+  assert.equal(lastState(world, FEATURE.PLUGGED), 1);
+  await world.moveTo('charging');
+  assert.deepEqual(world.fake.sceneEvents, []);
+});
+
+test('a read older than the last accepted one is skipped', async (t) => {
+  const world = await createWorld({ scenario: 'charging' });
+  t.after(() => world.stop());
+  const older = { ...world.hub.evse.snapshot, sequence: 0, power: 1 };
+  await world.hub.accept(older);
+  assert.equal(world.hub.evse.snapshot.power, 7350);
+});
+
 test('a charge the EVSE stops (solar, Off) is not a finished charge', async (t) => {
   const world = await createWorld({ scenario: 'charging' });
   t.after(() => world.stop());

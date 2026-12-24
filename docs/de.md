@@ -64,7 +64,7 @@ bei der Rückkehr.
 
 ¹ Nur mit einem auf der SmartEVSE eingerichteten EV-Zähler: Ohne ihn meldet die Firmware Nullen,
 und diese Funktionen fehlen. Der Energiezähler erscheint, sobald der Zähler seinen Index geliefert
-hat.
+hat: Klicke im Tab Entdecken auf **Aktualisieren**, um eine später erschienene Funktion hinzuzufügen.
 
 Der angebotene Strom ist der Strom, den die SmartEVSE dem Auto anbietet (ihr Pilotsignal), egal was
 ihn festlegt: der Modus, die Lastverteilung oder der feste Ladestrom. Das Gerät hängt an der
@@ -83,6 +83,10 @@ Der **feste Ladestrom** legt den Ladestrom fest, zwischen Minimal- und Maximalst
 nur in **Normal** und **Smart**, löscht ihn beim Wechsel zu Solar und lehnt ihn auf einem Knoten
 der Lastverteilung ab (stelle ihn am Master ein). Jeder Befehl wird zurückgelesen: Behält die
 SmartEVSE ihren alten Wert, zeigt Gladys den Befehl in Rot.
+
+Ein Wechsel zu Normal, Smart oder Solar entsperrt auch eine per RFID-Leser gesperrte SmartEVSE
+(die Firmware tut das): Lass das Widget von einem mit Gästen geteilten Dashboard weg, wenn das
+wichtig ist.
 
 ## Widget
 

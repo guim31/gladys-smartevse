@@ -211,7 +211,23 @@ export function createWidget(hub) {
         // The tiles would stay empty: the features do not exist in Gladys yet.
         return messageContent(pick(MESSAGES.addDevice, language));
       }
-      return buildEvseContent({ gladys: hub.gladys, evse: hub.evse, serial, language, settings });
+      // The tiles bind to features of the device as added in Gladys: a meter
+      // found later has no feature there until the user clicks "Update".
+      const created = (hub.gladys.devices ?? []).find(
+        (d) => d.external_id === evseIds(hub.gladys, serial).device,
+      );
+      const power = evseIds(hub.gladys, serial).feature(FEATURE.POWER);
+      const evse =
+        hub.evse && Array.isArray(created?.features)
+          ? {
+              ...hub.evse,
+              shape: {
+                ...hub.evse.shape,
+                hasMeter: created.features.some((f) => f.external_id === power),
+              },
+            }
+          : hub.evse;
+      return buildEvseContent({ gladys: hub.gladys, evse, serial, language, settings });
     },
 
     async action(actionKey, _params, { values } = {}) {

@@ -66,7 +66,7 @@ fallo, otra al volver.
 
 ¹ Solo con un contador del cargador configurado en el SmartEVSE: sin él, el firmware devuelve
 ceros y estas funciones no se crean. El contador de energía aparece en cuanto el contador ha dado
-su índice.
+su índice: pulse **Actualizar** en la pestaña Descubrimiento para añadir una función aparecida después del dispositivo.
 
 La corriente ofrecida es la que el SmartEVSE ofrece al coche (su señal piloto), la fije quien la
 fije: el modo, el reparto de potencia o la corriente forzada. El dispositivo se basa en el número de
@@ -85,6 +85,9 @@ SmartEVSE (6 a 16 A por defecto); **0** devuelve el control al modo. El firmware
 **Normal** e **Inteligente**, la borra al pasar a Solar y la rechaza en un nodo del reparto de
 potencia (ajústela en el maestro). Cada orden se vuelve a leer: cuando el SmartEVSE mantiene su
 valor anterior, Gladys muestra la orden en rojo.
+
+Pasar a Normal, Inteligente o Solar también desbloquea un SmartEVSE bloqueado por su lector RFID
+(lo hace el firmware): evite el widget en un panel compartido con invitados si eso importa.
 
 ## Widget
 

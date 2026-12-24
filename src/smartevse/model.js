@@ -16,7 +16,10 @@
 //   " - No Power Available" to `evse.state` and reports no error.
 // - `evse.error_id`: the index of the highest error bit (0 none, 2 mains
 //   meter communication, 3 temperature, 4 EV meter communication, 5 RCM
-//   tripped, 6 RCM test, 7 test IO, 8 flash, 9 several).
+//   tripped, 6 RCM test, 7 circuit meter communication (CIRCUIT_NOCOMM, the
+//   web label still says "Test IO"), 8 flash, 9 several).
+// - `charged_wh`: reset when the car starts drawing current after a
+//   plug-in (main.cpp, ResetKwh), not when it is plugged in.
 // - currents in deci-amperes (`settings.charge_current`,
 //   `settings.override_current`, `ev_meter.currents`); energies in Wh
 //   (`total_wh`, `charged_wh`) since 3.6, in kWh before (`total_kwh`,
@@ -51,6 +54,21 @@ export const CURRENT_LIMITS = { min: 6, max: 80 };
 const CHARGING_IDS = new Set([2, 3]);
 const STOPPED_IDS = new Set([9, 10]);
 
+// The firmware's error names (StrErrorNameWeb), by error id. With the "no
+// power" bit set, it reports error_id 0 and appends the name of its highest
+// error to the state instead: "Charging Stopped - RCM Tripped".
+const ERROR_NAMES = [
+  'None',
+  'No Power Available',
+  'Communication Error',
+  'Temperature High',
+  'EV Meter Comm Error',
+  'RCM Tripped',
+  'RCM Test',
+  'Test IO',
+  'Flash Error',
+];
+const NO_POWER = 'No Power Available';
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 const deci = (value) => (finite(value) === null ? null : Math.round(value) / 10);
@@ -103,12 +121,23 @@ export function parseSettings(json) {
     meter.description !== 'Disabled';
   const currents = isObject(meter.currents) ? meter.currents : {};
   const stateText = typeof evse.state === 'string' ? evse.state : '';
-  const plugged =
+  const suffix = stateText.includes(' - ') ? stateText.slice(stateText.lastIndexOf(' - ') + 3) : '';
+  let errorId = Number.isInteger(evse.error_id) ? evse.error_id : 0;
+  if (errorId === 0 && suffix && suffix !== NO_POWER) {
+    const index = ERROR_NAMES.indexOf(suffix);
+    errorId = index >= 2 ? index : 9;
+  }
+  let plugged =
     typeof json.car_connected === 'boolean'
       ? json.car_connected
       : typeof evse.connected === 'boolean'
         ? evse.connected
         : null;
+  // B1 and C1: the firmware disconnects the pilot for 5 s, and says itself
+  // that the reading "could be anything" meanwhile. Not a word on the cable.
+  if (plugged === false && STOPPED_IDS.has(evse.state_id)) {
+    plugged = null;
+  }
   const modeId = Number.isInteger(json.mode_id) ? json.mode_id : null;
   const minCurrent = finite(settings.current_min);
   const maxCurrent = finite(settings.current_max);
@@ -118,8 +147,8 @@ export function parseSettings(json) {
     mode: modeId !== null && MODES[modeId] ? MODES[modeId] : null,
     plugged,
     stateId: evse.state_id,
-    noPower: / - /.test(stateText),
-    errorId: Number.isInteger(evse.error_id) ? evse.error_id : 0,
+    noPower: suffix === NO_POWER,
+    errorId,
     temperature: finite(evse.temp),
     loadBalancing: finite(evse.loadbl) ?? 0,
     chargeCurrent: deci(settings.charge_current),
@@ -173,9 +202,9 @@ export function chargingState(snapshot, chargedThisSession = false) {
   }
   if (snapshot.stateId === 1) {
     // Current offered, the car does not take it: full, or its own schedule.
-    return chargedThisSession || (snapshot.sessionWh ?? 0) > 0
-      ? CHARGING_STATE.PAUSED_BY_VEHICLE
-      : CHARGING_STATE.EV_CONNECTED;
+    // Not decided from charged_wh: the firmware keeps the previous session's
+    // energy until the car starts drawing current again.
+    return chargedThisSession ? CHARGING_STATE.PAUSED_BY_VEHICLE : CHARGING_STATE.EV_CONNECTED;
   }
   return CHARGING_STATE.EV_CONNECTED;
 }
@@ -231,7 +260,7 @@ export function errorKey(snapshot) {
     'ev_meter',
     'rcm_tripped',
     'rcm_test',
-    'test_io',
+    'circuit_meter',
     'flash',
   ];
   return keys[snapshot.errorId] ?? 'multiple';

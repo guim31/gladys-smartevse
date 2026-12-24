@@ -66,7 +66,7 @@ premier échec, une au retour.
 
 ¹ Seulement avec un compteur de borne réglé sur la SmartEVSE : sans lui le micrologiciel renvoie
 des zéros, et ces fonctionnalités ne sont pas créées. Le compteur d'énergie apparaît dès que le
-compteur a donné son index.
+compteur a donné son index : cliquez sur **Mettre à jour** dans l'onglet Découverte pour ajouter une fonctionnalité apparue après l'appareil.
 
 Le courant proposé est celui que la SmartEVSE offre à la voiture (son signal pilote), quoi qu'il le
 fixe : le mode, le partage de puissance ou le courant forcé. L'appareil repose sur le numéro de
@@ -85,6 +85,10 @@ SmartEVSE (6 à 16 A par défaut) ; **0** rend la main au mode. Le micrologiciel
 **Normal** et **Intelligent**, l'efface au passage en Solaire, et le refuse sur un nœud du partage
 de puissance (réglez-le sur la maître). Chaque commande est relue : quand la SmartEVSE garde sa
 valeur précédente, Gladys affiche la commande en rouge.
+
+Passer en Normal, Intelligent ou Solaire déverrouille aussi une SmartEVSE verrouillée par son
+lecteur RFID (le micrologiciel le fait) : évitez le widget sur un tableau de bord partagé avec des
+invités si cela compte.
 
 ## Widget
 

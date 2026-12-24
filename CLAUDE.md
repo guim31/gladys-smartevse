@@ -284,8 +284,18 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   `SmartEVSE/<n° de série>` ; sinon pas d'appareil (`no_serial`).
 - « No Power Available » (bit LESS_6A) n'est pas une erreur : le micrologiciel l'ajoute à
   `evse.state` (« Charging Stopped - No Power Available ») avec `error_id` 0.
-- `charged_wh` est remis à 0 au branchement (A→B), pas au débranchement : l'énergie du
-  déclencheur « voiture débranchée » est celle de la lecture d'avant.
+- `charged_wh` n'est **pas** remis à 0 au branchement : le micrologiciel arme `ResetKwh` en état A
+  et ne repart de 0 qu'au premier passage B→C (main.cpp). Avant, il garde l'énergie de la session
+  précédente : l'état « en pause par la voiture » et l'énergie du déclencheur « voiture
+  débranchée » reposent sur « la voiture a chargé depuis le branchement » (suivi par le hub).
+- Avec le bit « No Power Available », le micrologiciel met `error_id` à 0 et colle le nom de sa
+  **plus haute erreur** à `evse.state` (« Charging Stopped - RCM Tripped ») : le modèle relit ce
+  suffixe. L'erreur 7 est CIRCUIT_NOCOMM (compteur du circuit), malgré le libellé web « Test IO ».
+- En B1/C1 (états 9/10), le micrologiciel débranche le pilote 5 s : `car_connected` peut y lire
+  faux à tort. Un `false` dans ces états ne dit rien du câble (on garde la valeur précédente).
+- `onSetValue` doit répondre en 5 s : POST et relecture y ont 2 s chacun ; widgets et actions de
+  scène (20 s) gardent 5 s. Une relecture plus ancienne que le dernier état accepté est ignorée
+  (`sequence` du client).
 - « Charge terminée » = C → B (courant toujours proposé, mode actif, pas d'erreur ni de manque de
   puissance), une fois par branchement. Un arrêt par la borne passe par C1/B1 (états 10/9).
 - Widget : le cœur garde **4 boutons** au plus (le validateur du SDK le dit) : un bouton par autre

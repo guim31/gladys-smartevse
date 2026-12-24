@@ -63,7 +63,7 @@ one when it answers again.
 | Online                                           | binary input                                 |
 
 ¹ Only with an EV meter set up on the SmartEVSE: without one the firmware reports zeros, and
-these features are left out. The energy meter appears once the meter has given its index.
+these features are left out. The energy meter appears once the meter has given its index: click **Update** in the Discovery tab to add a feature that appeared after the device.
 
 The offered current is the current the SmartEVSE offers the car (its pilot signal), whatever sets
 it: the mode, the load balancing or the override. The device is keyed on the serial number of the
@@ -82,6 +82,9 @@ the SmartEVSE (6 to 16 A by default); **0** gives the control back to the mode. 
 it only in **Normal** and **Smart**, clears it when switching to Solar, and refuses it on a
 load-balancing node (set it on the master). Every command is read back: when the SmartEVSE keeps
 its previous value, Gladys shows the command in red.
+
+Switching to Normal, Smart or Solar also unlocks a SmartEVSE locked by its RFID reader (the
+firmware does so): keep the widget off a dashboard shared with guests if that matters.
 
 ## Widget
 

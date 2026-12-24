@@ -73,15 +73,33 @@ test('without EV meter, no power and no energy (the firmware reports zeros)', ()
 
 test('charging states, aligned on OCPP', () => {
   assert.equal(chargingState(snap('idle')), CHARGING_STATE.IDLE);
+  // charged_wh still holds the previous session: it says nothing here.
+  assert.equal(snap('plugged').sessionWh, 12500);
   assert.equal(chargingState(snap('plugged')), CHARGING_STATE.EV_CONNECTED);
   // B after a charge: the car stopped by itself.
-  assert.equal(chargingState(snap('finished')), CHARGING_STATE.PAUSED_BY_VEHICLE);
-  assert.equal(chargingState(snap('plugged'), true), CHARGING_STATE.PAUSED_BY_VEHICLE);
+  assert.equal(chargingState(snap('finished'), true), CHARGING_STATE.PAUSED_BY_VEHICLE);
   // B1 with no solar power: the EVSE holds the charge.
   assert.equal(chargingState(snap('solar_waiting')), CHARGING_STATE.PAUSED_BY_CHARGER);
   assert.equal(stateKey(snap('solar_waiting')), 'no_power');
   const off = parseSettings({ ...SCENARIOS.plugged, mode: 'OFF', mode_id: 0 });
   assert.equal(chargingState(off), CHARGING_STATE.PAUSED_BY_CHARGER);
+});
+
+test('an error hidden behind "No Power Available" is read from the state text', () => {
+  const s = snap('rcm_no_power');
+  assert.equal(s.errorId, 5);
+  assert.equal(s.noPower, false);
+  assert.equal(errorKey(s), 'rcm_tripped');
+  assert.equal(connectorStatus(s), CONNECTOR_STATUS.FAULTED);
+  assert.equal(snap('solar_waiting').errorId, 0);
+  const unknown = structuredClone(SCENARIOS.rcm_no_power);
+  unknown.evse.state = 'Charging Stopped - Multiple Errors';
+  assert.equal(errorKey(parseSettings(unknown)), 'multiple');
+});
+
+test('a floating pilot (B1, C1) says nothing about the cable', () => {
+  assert.equal(snap('pilot_floating').plugged, null);
+  assert.equal(snap('idle').plugged, false);
 });
 
 test('connector status: fault first, then plugged, then the mode', () => {

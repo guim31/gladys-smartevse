@@ -39,26 +39,34 @@ export function registerHandlers(gladys, options = {}) {
     };
 
   async function start(rawConfig) {
+    // This start's own resolver: a configuration saved meanwhile replaces
+    // `ready`, and must not be resolved by the previous start.
+    const done = resolveReady;
     try {
       await hub.start(normalizeConfig(rawConfig));
     } catch (err) {
       logger.error(`Initialization failed: ${err.message}`);
       await gladys.setConnectionStatus(false, MESSAGES.initFailed).catch(() => {});
     } finally {
-      resolveReady();
+      done();
     }
   }
 
   gladys.on('connected', async () => {
-    const raw = await gladys.getConfig();
-    // The SDK says "connected" again after every reconnection to Gladys.
-    // Same configuration: keep what the hub knows (the session, the last
-    // states) and only send everything again.
-    if (hub.client && JSON.stringify(normalizeConfig(raw)) === JSON.stringify(hub.config)) {
-      await hub.resync();
-      return;
+    try {
+      const raw = await gladys.getConfig();
+      // The SDK says "connected" again after every reconnection to Gladys.
+      // Same configuration: keep what the hub knows (the session, the last
+      // states) and only send everything again.
+      if (hub.client && JSON.stringify(normalizeConfig(raw)) === JSON.stringify(hub.config)) {
+        await hub.resync();
+        return;
+      }
+      await start(raw);
+    } catch (err) {
+      // An unhandled rejection would stop the process.
+      logger.error(`Startup after the connection to Gladys failed: ${err.message}`);
     }
-    await start(raw);
   });
 
   gladys.onConfigUpdated(async (newConfig) => {

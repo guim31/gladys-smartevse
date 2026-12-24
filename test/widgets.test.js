@@ -147,6 +147,14 @@ test('widget actions: mode and current, green on success and red on failure', as
   assert.match(solar.error.fr, /mode Normal ou Intelligent/);
 });
 
+test('the tiles follow the device as added: a meter found later needs "Update"', async (t) => {
+  const world = await createWorld({ scenario: 'no_meter' });
+  t.after(() => world.stop());
+  await world.moveTo('charging');
+  const got = await world.fake.widgetGet('evse', { language: 'en', settings: {} });
+  assert.match(got.data.content.components[0].device_feature, /:charge_current$/);
+});
+
 test('before the device is added, the widget says so', async (t) => {
   const world = await createWorld({ scenario: 'idle', create: false });
   t.after(() => world.stop());

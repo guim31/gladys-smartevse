@@ -47,9 +47,11 @@ export class SmartEvseClient {
     const bracketed = host.includes(':') ? `[${host}]` : host;
     this.base = `http://${bracketed}${port === 80 ? '' : `:${port}`}`;
     this.label = port === 80 ? host : `${host}:${port}`;
+    // Order of the reads: a slow read must not win over a newer one.
+    this.sequence = 0;
   }
 
-  async request(method, query = '') {
+  async request(method, query = '', timeoutMs = this.timeoutMs) {
     let response;
     try {
       response = await this.fetch(`${this.base}/settings${query}`, {
@@ -57,12 +59,12 @@ export class SmartEvseClient {
         // An empty body: Mongoose waits for one on a POST (REST_API.md).
         body: method === 'POST' ? '' : undefined,
         headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
         redirect: 'error',
       });
     } catch (err) {
       if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
-        throw new SmartEvseError('timeout', `no answer within ${this.timeoutMs} ms`);
+        throw new SmartEvseError('timeout', `no answer within ${timeoutMs} ms`);
       }
       const code = err?.cause?.code ?? err?.code ?? err?.message;
       throw new SmartEvseError('unreachable', `connection failed (${code})`);
@@ -89,9 +91,14 @@ export class SmartEvseClient {
     }
   }
 
-  /** GET /settings, parsed. */
-  async read() {
-    const json = await this.request('GET');
+  /**
+   * GET /settings, parsed. `snapshot.sequence` orders the reads.
+   * @param {number} [timeoutMs]
+   */
+  async read(timeoutMs = this.timeoutMs) {
+    this.sequence += 1;
+    const sequence = this.sequence;
+    const json = await this.request('GET', '', timeoutMs);
     if (!looksLikeSettings(json)) {
       throw new SmartEvseError('invalid', 'the answer is not the /settings of a SmartEVSE');
     }
@@ -99,24 +106,25 @@ export class SmartEvseClient {
     if (!snapshot.serial) {
       throw new SmartEvseError('no_serial', 'the answer gives no serial number');
     }
-    return snapshot;
+    return { ...snapshot, sequence };
   }
 
   /**
    * Switch the mode, then read it back.
    * @param {'off'|'normal'|'solar'|'smart'|'pause'} mode
+   * @param {number} [timeoutMs] per request
    * @returns {Promise<object>} the snapshot read back
    */
-  async setMode(mode) {
+  async setMode(mode, timeoutMs = this.timeoutMs) {
     const id = MODES.indexOf(mode);
     if (id < 0) {
       throw new SmartEvseError('refused', `unknown mode ${mode}`);
     }
-    const answer = await this.request('POST', `?mode=${id}`);
+    const answer = await this.request('POST', `?mode=${id}`, timeoutMs);
     if (answer?.mode === NOT_ALLOWED) {
       throw new SmartEvseError('refused', `mode ${mode} refused`);
     }
-    const snapshot = await this.read();
+    const snapshot = await this.read(timeoutMs);
     if (snapshot.mode !== mode) {
       // setMode() returns silently without a mains meter, except for NORMAL.
       throw new SmartEvseError(
@@ -132,10 +140,11 @@ export class SmartEvseClient {
   /**
    * Set the override current (0 = none), then read it back.
    * @param {number} amps one decimal at most
+   * @param {number} [timeoutMs] per request
    */
-  async setOverrideCurrent(amps) {
+  async setOverrideCurrent(amps, timeoutMs = this.timeoutMs) {
     const deciAmps = Math.round(amps * 10);
-    const answer = await this.request('POST', `?override_current=${deciAmps}`);
+    const answer = await this.request('POST', `?override_current=${deciAmps}`, timeoutMs);
     if (!answer || !('override_current' in answer)) {
       // The firmware only looks at the parameter in NORMAL and SMART modes.
       throw new SmartEvseError('override_mode', 'override current ignored in this mode');
@@ -143,7 +152,7 @@ export class SmartEvseClient {
     if (answer.override_current === NOT_ALLOWED) {
       throw new SmartEvseError('refused', `override current ${amps} A refused`);
     }
-    const snapshot = await this.read();
+    const snapshot = await this.read(timeoutMs);
     if (Math.round((snapshot.overrideCurrent ?? -1) * 10) !== deciAmps) {
       throw new SmartEvseError('not_applied', `override current ${amps} A not applied`);
     }
